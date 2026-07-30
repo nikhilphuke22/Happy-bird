@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Happy Bird Mobile</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #222;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+        canvas {
+            border: 2px solid #fff;
+            box-shadow: 0px 0px 20px rgba(0,0,0,0.5);
+            max-width: 100%;
+            height: auto;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="320" height="480"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+// Game variables
+let birdX = 50;
+let birdY = 150;
+let birdRadius = 12;
+let gravity = 0.6;
+let lift = -9;
+let velocity = 0;
+
+let pipes = [];
+let pipeWidth = 50;
+let pipeGap = 120;
+let frameCount = 0;
+let score = 0;
+let isGameOver = false;
+
+// Handle Controls (Click for PC, Tap for Mobile)
+document.addEventListener("keydown", function(e) {
+    if (e.code === "Space") {
+        jump();
+    }
+});
+
+canvas.addEventListener("touchstart", function(e) {
+    e.preventDefault();
+    jump();
+});
+
+function jump() {
+    if (isGameOver) {
+        resetGame();
+    } else {
+        velocity = lift;
+    }
+}
+
+function resetGame() {
+    birdY = 150;
+    velocity = 0;
+    pipes = [];
+    score = 0;
+    frameCount = 0;
+    isGameOver = false;
+    loop();
+}
+
+// Spawn Pipes
+function spawnPipe() {
+    let minHeight = 50;
+    let maxHeight = canvas.height - pipeGap - 50;
+    let height = Math.floor(Math.random() * (maxHeight - minHeight + 1)) + minHeight;
+    
+    pipes.push({
+        x: canvas.width,
+        top: height,
+        bottom: canvas.height - height - pipeGap,
+        passed: false
+    });
+}
+
+// Main Game Loop
+function loop() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Draw Background Sky
+    ctx.fillStyle = "#70c5ce";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Bird Physics
+    velocity += gravity;
+    birdY += velocity;
+
+    // Draw Bird
+    ctx.fillStyle = "#f8e71c";
+    ctx.beginPath();
+    ctx.arc(birdX, birdY, birdRadius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#000";
+    ctx.stroke();
+
+    // Pipe Logic
+    if (frameCount % 100 === 0) {
+        spawnPipe();
+    }
+
+    for (let i = pipes.length - 1; i >= 0; i--) {
+        pipes[i].x -= 2;
+
+        // Draw Pipes
+        ctx.fillStyle = "#73bf2e";
+        ctx.fillRect(pipes[i].x, 0, pipeWidth, pipes[i].top);
+        ctx.fillRect(pipes[i].x, canvas.height - pipes[i].bottom, pipeWidth, pipes[i].bottom);
+
+        // Score Counter
+        if (!pipes[i].passed && pipes[i].x + pipeWidth < birdX) {
+            score++;
+            pipes[i].passed = true;
+        }
+
+        // Collision Detection
+        if (
+            birdX + birdRadius > pipes[i].x && 
+            birdX - birdRadius < pipes[i].x + pipeWidth && 
+            (birdY - birdRadius < pipes[i].top || birdY + birdRadius > canvas.height - pipes[i].bottom)
+        ) {
+            isGameOver = true;
+        }
+
+        // Remove off-screen pipes
+        if (pipes[i].x + pipeWidth < 0) {
+            pipes.splice(i, 1);
+        }
+    }
+
+    // Ground / Ceiling Collision
+    if (birdY + birdRadius > canvas.height || birdY - birdRadius < 0) {
+        isGameOver = true;
+    }
+
+    // Draw Score
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 30px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(score, canvas.width / 2, 50);
+
+    // Game Over Screen
+    if (isGameOver) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 25px Arial";
+        ctx.fillText("Game Over", canvas.width / 2, canvas.height / 2 - 20);
+        
+        ctx.font = "16px Arial";
+        ctx.fillText("Tap or Press Space to Restart", canvas.width / 2, canvas.height / 2 + 20);
+        return;
+    }
+
+    frameCount++;
+    requestAnimationFrame(loop);
+}
+
+// Start the game for the first time
+resetGame();
+</script>
+
+</body>
+</html>
